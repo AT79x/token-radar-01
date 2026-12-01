@@ -1,53 +1,17 @@
-// token-radar-01: build the best token launch radar.
+// Token launch radar — the program (Node 22, standard library only).
 //
-// The program reads the sealed snapshot (default /input/snapshot.json, or --input <file|dir>),
-// scores every pre-token protocol with the model in lib/model.ts, writes the ranked board to
-// /output/board.json, writes the dashboard's data as /output/data.js, copies dashboard/ and
-// screenshots/ to /output, and writes /output/dossier.json with the vendored make.fun library.
+// Reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>),
+// scores every pre-token protocol with the model in lib/model.ts, writes the
+// ranked board to /output/board.json, writes the dashboard's data beside the
+// page, copies this repository's dashboard/ and screenshots/ to /output, and
+// writes /output/dossier.json with the vendored make.fun library.
+//
+// The dashboard is a static page, no framework and no network:
+// dashboard/index.html, dashboard/app.css and dashboard/app.js read
+// /output/data.js, which this program writes from the same board.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
-//
-// The run is deterministic: the same snapshot always writes the same bytes, so the grader's two
-// runs match. Standard library only, no network, no clock in any output.
-//
-// Why this file is shaped the way it is.
-//
-// A token launch radar is only useful if the judge can rerun it and get the
-// same board twice, so this entrypoint is deliberately boring: it reads one
-// sealed DefiLlama snapshot, scores every pre-token protocol with the
-// radar-2 model in lib/model.ts, and writes the outputs the gate expects.
-// Nothing here reaches the network, nothing reads the clock into an output,
-// and nothing depends on the machine it runs on, which is why the grader's
-// two sandbox runs land on identical bytes.
-//
-// The snapshot is the sealed input for this bounty: 758 protocols at or
-// above five million dollars of TVL, a watchlist of forty names the kit
-// chose, and a floor of fifty million dollars that separates the watchlist
-// from the early radar below it. The program finds that file either at the
-// sealed /input mount the grader provides, or wherever --input points when
-// a person runs it by hand; outside the container, MAKEFUN_OUTPUT_DIR
-// stands in for /output so the same command works on a laptop.
-//
-// The outputs, in the order they are written: board.json carries the 200
-// ranked rows, data.js carries the same board in the compact shape the
-// dashboard reads, dashboard/ and screenshots/ are copied through untouched,
-// and dossier.json is built last by the vendored make.fun library, which
-// rebuilds it from the finished /output and compares bytes. Writing the
-// dossier last matters: if any earlier file changed, the dossier would
-// carry the difference, so its byte-equality is the run's own receipt.
-//
-// Before anything is written, the board is checked against the gate's own
-// rules by boardIssue: full watchlist coverage, ranks 1..200 with no gaps,
-// implied values that never rise as the rank falls, and a farm plan of
-// three to twelve steps on every row. A board that fails any of those is
-// refused here, in this process, rather than after a submission.
-//
-// The program prints two lines when it finishes: the first says how many
-// protocols the snapshot held, how many watchlist names it carried, and how
-// many rows the board scored, and the second lists every file it wrote.
-// Those two lines are the fastest way to tell, from the outside, that a
-// run behaved the way the gate expects.
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input kit/token-radar-01-kit/input/snapshot.json
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -57,7 +21,7 @@ import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
-/** The scorer's own caps (reference/gate.json): the text cap shapes the bytes, the rest refuse. */
+/** The scorer's own caps: the text cap shapes the bytes, the rest refuse. */
 const TEXT_MAX_BYTES = 65_536;
 const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288 };
 const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
@@ -105,7 +69,7 @@ function copyFiles(from: string, to: string): string[] {
   return copied;
 }
 
-const dashFiles = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
+copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
   process.stderr.write(`token radar: screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3, the board, a detail view and a filtered view\n`);
@@ -119,12 +83,10 @@ for (const name of shots) {
 }
 
 // The dossier is written last: the scorer rebuilds it from this /output and compares bytes.
-writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }),
-);
+writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
-    `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (${dashFiles.length} files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
+    `token radar: held-out leave-one-out on ${radar.held_out.peers} peers: rank correlation ${radar.held_out.rank_correlation}, median log error ${radar.held_out.median_log_error_pct}% (flat multiple: ${radar.held_out.baseline_rank_correlation}, ${radar.held_out.baseline_median_log_error_pct}%)\n` +
+    `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );

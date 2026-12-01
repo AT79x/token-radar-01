@@ -3,12 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Radar — pre-token protocols ranked by implied value</title>
+<title>Token Radar — pre-token protocols ranked by expected value</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <a class="skip" href="#board">Skip to the board</a>
-<main id="board" tabindex="-1" aria-busy="true"></main>
+<header class="top">
+  <div class="brand"><span class="prompt">$</span> TOKEN RADAR <span class="dim">/ pre-token protocols, ranked by expected value</span></div>
+  <div class="meta" id="meta"></div>
+</header>
+<section class="strip" id="integrity" aria-label="Integrity strip"></section>
+<section class="strip kpis" id="kpis" aria-label="Key figures"></section>
+<nav class="views" id="views" aria-label="Views">
+  <button data-view="board" class="active">Board</button>
+  <button data-view="live">Live tokens</button>
+  <button data-view="lanes">All 758, accounted</button>
+  <button data-view="method">Method</button>
+</nav>
+<section class="controls" id="controls" aria-label="Board filters">
+  <label>Search <input id="q" type="search" placeholder="name or slug" autocomplete="off"></label>
+  <label>Category <select id="cat"><option value="">All categories</option></select></label>
+  <label>Chain <select id="chain"><option value="">All chains</option></select></label>
+  <label class="check"><input id="watchonly" type="checkbox"> Watchlist only</label>
+  <label>Min TVL <input id="mintvl" type="number" min="0" step="1000000" placeholder="$0"></label>
+</section>
+<main id="board" tabindex="-1"></main>
+<aside id="drawer" aria-label="Protocol detail" hidden></aside>
 <script src="../data.js"></script>
 <script src="app.js"></script>
 </body>
